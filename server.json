@@ -1,8 +1,8 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
-  "name": "com.aiyting/mcp",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.liangyu112212/aiyting-mcp",
   "title": "AIyting Multi-Model Image & Video MCP Server",
-  "description": "Remote Streamable HTTP MCP server for AI image & video generation (GPT Image, Gemini, Seedream, Kling, Seedance, Veo, MiniMax) with live cost quotes.",
+  "description": "Remote Streamable HTTP MCP for AI image & video generation with live quotes.",
   "version": "1.0.0",
   "websiteUrl": "https://aiyting.com",
   "repository": {
@@ -16,7 +16,7 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer <YOUR_AIYTING_API_KEY> created in https://aiyting.com/home (MCP / API Access)",
+          "description": "Bearer <YOUR_AIYTING_API_KEY> from https://aiyting.com/home",
           "isRequired": true,
           "isSecret": true
         }
