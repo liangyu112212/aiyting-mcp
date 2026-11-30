@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "aiyting": {
+      "type": "http",
+      "url": "https://aiyting.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_AIYTING_API_KEY>"
+      }
+    }
+  }
+}

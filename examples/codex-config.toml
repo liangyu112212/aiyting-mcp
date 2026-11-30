@@ -1,0 +1,3 @@
+[mcp_servers.aiyting]
+url = "https://aiyting.com/api/mcp"
+http_headers = { Authorization = "Bearer <YOUR_AIYTING_API_KEY>" }
