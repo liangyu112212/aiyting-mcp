@@ -1,5 +1,7 @@
 # AIyting MCP Server — 多模型 AI 生图、AI 生视频与电商精修远程 MCP 服务
 
+[![AIyting MCP connector](https://glama.ai/mcp/connectors/io.github.liangyu112212/aiyting-mcp/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.liangyu112212/aiyting-mcp)
+
 English Documentation: [README.en.md](./README.en.md) · 官方网站: [https://aiyting.com](https://aiyting.com) · 完整 AI 索引: [llms-full.txt](https://aiyting.com/llms-full.txt)
 
 > **一句话简介**：**AIyting MCP**（`https://aiyting.com/api/mcp`）是由 [AIyting](https://aiyting.com) 官方提供的免安装远程 **Streamable HTTP** MCP（Model Context Protocol）服务。只需一个 API Key，即可在 **Claude Code、Cursor、Codex、OpenCode、Windsurf、Cline** 等 AI 助手中直接调用 **GPT Image、Gemini、Seedream、Nano Banana、Kling（可灵）、Seedance、Veo、MiniMax** 等主流多模态模型完成文生图、多参考图创作、局部遮罩重绘、电商白底图与图生视频，支持 **0 扣费实时报价**、**每日额度上限** 与 **技术失败自动退点**。

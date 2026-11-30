@@ -1,5 +1,7 @@
 # AIyting MCP Server — Remote Multi-Model AI Image & Video Generation via Streamable HTTP
 
+[![AIyting MCP connector](https://glama.ai/mcp/connectors/io.github.liangyu112212/aiyting-mcp/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.liangyu112212/aiyting-mcp)
+
 中文文档: [README.md](./README.md) · Official Website: [https://aiyting.com](https://aiyting.com) · LLM Reference: [llms-full.txt](https://aiyting.com/llms-full.txt)
 
 > **Overview**: **AIyting MCP** (`https://aiyting.com/api/mcp`) is a zero-install remote **Streamable HTTP** Model Context Protocol (MCP) server provided by [AIyting](https://aiyting.com). With a single Bearer API key, AI coding and creative agents—including **Claude Code, Cursor, OpenAI Codex, OpenCode, Windsurf, and Cline**—can discover live capabilities, get zero-charge cost quotes, upload reference/mask images, and generate studio-grade images and videos across **GPT Image, Gemini, Seedream, Nano Banana, Kling, Seedance, Veo, and MiniMax**.
