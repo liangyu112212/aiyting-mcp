@@ -10,13 +10,15 @@
  *   4. Full Streamable HTTP JSON-RPC 2.0 proxy (JSON + SSE) to https://aiyting.com/api/mcp.
  */
 
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { buildFastToolDefinitions, createFastWorkflow } from "./fast-workflow.mjs";
 
-const BRIDGE_VERSION = "1.3.0";
+const BRIDGE_VERSION = "1.7.0";
 const DEFAULT_ENDPOINT = "https://aiyting.com/api/mcp";
 const DEFAULT_PROTOCOL_VERSION = "2025-11-25";
 const REQUEST_TIMEOUT_MS = 135_000;
@@ -272,6 +274,8 @@ function buildLocalTools() {
 }
 
 const LOCAL_TOOL_NAMES = new Set(buildLocalTools().map((t) => t.name));
+const FAST_TOOLS = buildFastToolDefinitions();
+const FAST_TOOL_NAMES = new Set(FAST_TOOLS.map((t) => t.name));
 
 function extractMinCredits(model) {
   const routes = Array.isArray(model?.routes) ? model.routes : [];
@@ -299,8 +303,24 @@ async function runBridge() {
     if (stdinEnded && pending === 0) process.exit(0);
   };
 
+  function getAccountCacheKey() {
+    const token = resolveAuth().token;
+    return token ? createHash("sha256").update(token).digest("hex").slice(0, 16) : "anon";
+  }
+
   function notifyToolsChanged() {
     writeMessage({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+  }
+
+  function isRetryableRpcPayload(payload) {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+    if (payload.method !== "tools/call") return true;
+    const toolName = payload.params?.name;
+    if (toolName === "aiyting_generate") {
+      // Safe to retry only when an explicit client_request_id guarantees server idempotency
+      return typeof payload.params?.arguments?.client_request_id === "string" && payload.params.arguments.client_request_id.trim().length > 0;
+    }
+    return true;
   }
 
   async function remoteRpc(payload, { timeoutMs = REQUEST_TIMEOUT_MS, tokenOverride } = {}) {
@@ -314,65 +334,81 @@ async function runBridge() {
       };
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        redirect: "error",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json, text/event-stream",
-          Authorization: `Bearer ${token}`,
-          "MCP-Protocol-Version": protocolVersion,
-          "User-Agent": USER_AGENT,
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
+    const maxAttempts = isRetryableRpcPayload(payload) ? 3 : 1;
+    let lastResult = null;
 
-      const serverProto = response.headers.get("mcp-protocol-version");
-      if (serverProto) protocolVersion = serverProto;
-
-      if (response.status === 202 || response.status === 204) {
-        return { ok: true, status: response.status, messages: [] };
-      }
-
-      const contentType = (response.headers.get("content-type") || "").toLowerCase();
-      const text = await response.text();
-
-      if (!text.trim()) {
-        return response.ok
-          ? { ok: true, status: response.status, messages: [] }
-          : { ok: false, status: response.status, errorCode: -32000, errorMessage: `AIyting MCP HTTP ${response.status}` };
-      }
-
-      if (contentType.includes("text/event-stream")) {
-        return { ok: response.ok, status: response.status, messages: parseSseFrames(text) };
-      }
-
-      let parsed;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        parsed = JSON.parse(text);
-      } catch {
-        return { ok: false, status: response.status, errorCode: -32000, errorMessage: `Unexpected response (HTTP ${response.status})` };
-      }
+        const response = await fetch(endpoint, {
+          method: "POST",
+          redirect: "error",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+            Authorization: `Bearer ${token}`,
+            "MCP-Protocol-Version": protocolVersion,
+            "User-Agent": USER_AGENT,
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
 
-      const messages = Array.isArray(parsed) ? parsed : [parsed];
-      return { ok: response.ok, status: response.status, messages };
-    } catch (error) {
-      const isAbort = error && typeof error === "object" && error.name === "AbortError";
-      return {
-        ok: false,
-        status: 0,
-        errorCode: -32000,
-        errorMessage: isAbort
-          ? "AIyting 请求超时，请稍后重试。"
-          : `网络连接异常：${error instanceof Error ? error.message : String(error)}`,
-      };
-    } finally {
-      clearTimeout(timer);
+        const serverProto = response.headers.get("mcp-protocol-version");
+        if (serverProto) protocolVersion = serverProto;
+
+        if (response.status === 202 || response.status === 204) {
+          return { ok: true, status: response.status, messages: [] };
+        }
+
+        if ((response.status === 502 || response.status === 503 || response.status === 504) && attempt < maxAttempts) {
+          await response.text().catch(() => "");
+          await new Promise((r) => setTimeout(r, 400 * attempt * attempt));
+          continue;
+        }
+
+        const contentType = (response.headers.get("content-type") || "").toLowerCase();
+        const text = await response.text();
+
+        if (!text.trim()) {
+          return response.ok
+            ? { ok: true, status: response.status, messages: [] }
+            : { ok: false, status: response.status, errorCode: -32000, errorMessage: `AIyting MCP HTTP ${response.status}` };
+        }
+
+        if (contentType.includes("text/event-stream")) {
+          return { ok: response.ok, status: response.status, messages: parseSseFrames(text) };
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          return { ok: false, status: response.status, errorCode: -32000, errorMessage: `Unexpected response (HTTP ${response.status})` };
+        }
+
+        const messages = Array.isArray(parsed) ? parsed : [parsed];
+        return { ok: response.ok, status: response.status, messages };
+      } catch (error) {
+        const isAbort = error && typeof error === "object" && error.name === "AbortError";
+        lastResult = {
+          ok: false,
+          status: 0,
+          errorCode: -32000,
+          errorMessage: isAbort
+            ? "AIyting 请求超时，请稍后重试。"
+            : `网络连接异常：${error instanceof Error ? error.message : String(error)}`,
+        };
+        if (isAbort || attempt >= maxAttempts) {
+          return lastResult;
+        }
+        await new Promise((r) => setTimeout(r, 400 * attempt * attempt));
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    return lastResult || { ok: false, status: 0, errorCode: -32000, errorMessage: "网络连接异常，请稍后重试。" };
   }
 
   async function fetchRemoteTools() {
@@ -384,11 +420,18 @@ async function runBridge() {
     const res = await remoteRpc({ jsonrpc: "2.0", id: "bridge-tools-list", method: "tools/list", params: {} }, { timeoutMs: 15_000 });
     const tools = res.messages?.[0]?.result?.tools;
     if (Array.isArray(tools)) {
-      cachedRemoteTools = tools.filter((t) => t && typeof t.name === "string" && !LOCAL_TOOL_NAMES.has(t.name));
+      cachedRemoteTools = tools.filter((t) => t && typeof t.name === "string" && !LOCAL_TOOL_NAMES.has(t.name) && !FAST_TOOL_NAMES.has(t.name));
       return cachedRemoteTools;
     }
     return cachedRemoteTools;
   }
+
+  const fastWorkflow = createFastWorkflow({
+    remoteRpc,
+    origin,
+    getAccountCacheKey,
+    makeToolResult,
+  });
 
   async function getStatusSnapshot() {
     const auth = resolveAuth();
@@ -513,30 +556,20 @@ async function runBridge() {
     }
 
     if (name === "aiyting_app_models") {
-      const res = await remoteRpc(
-        {
-          jsonrpc: "2.0",
-          id: "bridge-models",
-          method: "tools/call",
-          params: { name: "aiyting_list_models", arguments: { media_type: "all", detail: "compact" } },
-        },
-        { timeoutMs: 20_000 },
-      );
-      const first = res.messages?.[0];
-      if (!res.ok || first?.error || first?.result?.isError) {
-        const msg = first?.error?.message || res.errorMessage || "读取模型列表失败";
+      try {
+        const specs = await fastWorkflow.fetchCompactSpecs({ media_type: "all" });
+        const models = (specs?.models || []).map((m) => ({
+          id: String(m.model_id || ""),
+          name: String(m.name || m.model_id || ""),
+          mediaType: m.type === "video" ? "video" : "image",
+          routeCount: Number(m.routeCount) || 0,
+          minCredits: typeof m.fromCredits === "number" ? m.fromCredits : null,
+        }));
+        return makeToolResult({ models }, `共读取 ${models.length} 个模型`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "读取模型列表失败";
         return makeToolResult({ models: [], error: msg }, msg);
       }
-      const parsed = parseToolJsonText(first?.result);
-      const rawModels = Array.isArray(parsed?.models) ? parsed.models : [];
-      const models = rawModels.map((m) => ({
-        id: String(m.modelId || ""),
-        name: String(m.displayName || m.modelId || ""),
-        mediaType: m.type === "video" ? "video" : "image",
-        routeCount: Number(m.routeCount) || 0,
-        minCredits: extractMinCredits(m),
-      }));
-      return makeToolResult({ models }, `共读取 ${models.length} 个模型`);
     }
 
     return makeToolResult({ error: `Unknown local tool: ${name}` }, `Unknown local tool: ${name}`, true);
@@ -568,7 +601,7 @@ async function runBridge() {
           },
           serverInfo: { name: "aiyting", title: "AIyting", version: BRIDGE_VERSION },
           instructions:
-            "AIyting 图片/视频生成插件。若用户未登录，请引导用户点击左侧边栏「AIyting」面板输入官网账号密码登录。每次生成前必须先调用 aiyting_estimate_cost 报价并等用户确认后再调用 aiyting_generate。",
+            "AIyting 插件已内置本地一步到位工具，禁止自己开终端写脚本算哈希/传图/下载/解析线路：① 查规格用 aiyting_model_specs({query})；② 本地传图+查余额+报价一步调 aiyting_quick_quote({model_id, prompt, local_images, ratio, resolution, count_per_route})；③ 用户确认报价后一步调 aiyting_run_quote({quote_id, output_dir}) 自动提交、等待并无损保存原图；未出完用 aiyting_save_results 续等落盘。未登录时引导用户点左侧边栏「AIyting」用官网账号密码登录。",
         },
       };
     }
@@ -622,11 +655,12 @@ async function runBridge() {
     if (method === "tools/list") {
       const localTools = buildLocalTools();
       const remoteTools = await fetchRemoteTools().catch(() => []);
+      const activeFastTools = resolveAuth().token ? FAST_TOOLS : [];
       return {
         jsonrpc: "2.0",
         id,
         result: {
-          tools: [...localTools, ...remoteTools],
+          tools: [...activeFastTools, ...localTools, ...remoteTools],
         },
       };
     }
@@ -649,7 +683,45 @@ async function runBridge() {
           };
         }
       }
-      const res = await remoteRpc(msg);
+      if (FAST_TOOL_NAMES.has(toolName)) {
+        const progressToken = params?._meta?.progressToken;
+        const emitProgress =
+          progressToken !== undefined && progressToken !== null
+            ? (progress, total, message) => {
+                writeMessage({
+                  jsonrpc: "2.0",
+                  method: "notifications/progress",
+                  params: {
+                    progressToken,
+                    progress,
+                    ...(typeof total === "number" ? { total } : {}),
+                    ...(typeof message === "string" && message ? { message } : {}),
+                  },
+                });
+              }
+            : null;
+        try {
+          return { jsonrpc: "2.0", id, result: await fastWorkflow.handleFastTool(toolName, toolArgs, { emitProgress }) };
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error);
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: makeToolResult({ error: msg }, msg, true),
+          };
+        }
+      }
+      let forwardMsg = msg;
+      if (toolName === "aiyting_list_media" && toolArgs.limit === undefined) {
+        forwardMsg = {
+          ...msg,
+          params: {
+            ...params,
+            arguments: { ...toolArgs, limit: 10 },
+          },
+        };
+      }
+      const res = await remoteRpc(forwardMsg);
       const first = res.messages?.[0];
       if (first) {
         if (first.error && first.id == null) return { ...first, id };

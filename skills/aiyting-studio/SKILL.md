@@ -5,9 +5,21 @@ description: Generate and edit images or videos with AIyting MCP (GPT Image, Gem
 
 # AIyting Studio Workflow
 
-Use the AIyting MCP tools (`aiyting_*`) for multi-model image and video generation and commercial retouching.
+## 0. Fast Path (Always Prefer When Available — Zero Shell Scripts!)
 
-## 1. Standard Creation Flow
+When running with the AIyting plugin bridge (Antigravity / Codex), **do NOT write shell scripts to hash, PUT, download, or parse model catalogs**:
+
+1. **Model specs (<2KB)**: `aiyting_model_specs({ query: "nano-banana-2.1" })`
+2. **Upload local images + live quote in ONE call (free)**:
+   `aiyting_quick_quote({ model_id, prompt, local_images: ["./a.jpg", "./b.jpg"], local_mask?, ratio?, resolution?, count_per_route?, items? })`
+   -> Returns `{ quote_id, chargedCredits, balanceCredits }`. Show quote and wait for user approval.
+3. **Generate + wait + save lossless 2K/4K originals in ONE call (paid)**:
+   `aiyting_run_quote({ quote_id, output_dir: "./out", filename_prefix?: "result" })`
+   -> If still running after the wait window, finish with `aiyting_save_results({ batch_ids, output_dir })`.
+
+Only fall back to the manual steps below on pure remote HTTP clients (Claude Code / Cursor) where `aiyting_quick_quote` is not present.
+
+## 1. Standard Creation Flow (Remote HTTP Fallback)
 
 1. **Discover models & routes (free)**: Call `aiyting_list_models` (`compact` by default; pass `media_type="all"` for both image and video; pass `model_id` + `detail="routes"` to inspect exact ratios, resolutions, durations, and pricing tiers).
    - If the user did not choose a model: GPT Image (`gpt-image-*`) excels at layout and structured typography; Gemini / Nano Banana (`gemini-*`, `nano-banana*`) excel at commercial lighting, photorealism, and text rendering. State your choice briefly.

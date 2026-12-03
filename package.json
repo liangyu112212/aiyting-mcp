@@ -1,6 +1,6 @@
 {
   "name": "aiyting-agent-plugin",
-  "version": "1.3.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "description": "AIyting multi-agent plugin & MCP App bundle (Antigravity, Claude Code, Cursor, OpenAI Codex).",
