@@ -1,0 +1,29 @@
+{
+  "name": "aiyting",
+  "displayName": "AIyting Image & Video",
+  "version": "1.3.0",
+  "description": "Multi-model AI image & video generation, e-commerce retouching presets, live zero-charge cost quotes, and lossless R2 media workflows.",
+  "author": {
+    "name": "AIyting"
+  },
+  "homepage": "https://aiyting.com",
+  "repository": "https://github.com/liangyu112212/aiyting-mcp",
+  "license": "MIT",
+  "logo": "./assets/logo.svg",
+  "keywords": [
+    "aiyting",
+    "mcp",
+    "image-generation",
+    "video-generation",
+    "gpt-image",
+    "gemini",
+    "seedream",
+    "kling",
+    "seedance",
+    "ecommerce"
+  ],
+  "category": "Design & Media",
+  "rules": "./.cursor-plugin/rules",
+  "skills": "./skills/",
+  "mcpServers": "./.cursor-plugin/mcp.json"
+}

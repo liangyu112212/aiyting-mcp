@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "aiyting": {
+      "command": "node",
+      "args": [
+        "./scripts/mcp-bridge.mjs"
+      ]
+    }
+  }
+}

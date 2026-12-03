@@ -1,0 +1,11 @@
+---
+description: AIyting MCP billing safety, image editing routing, and secret handling guardrails
+alwaysApply: true
+---
+
+# AIyting Guardrails
+
+- **Quote before spending**: Always call `aiyting_estimate_cost` first and present the exact credit quote to the user before calling `aiyting_generate` (unless the user explicitly instructed you to generate immediately without confirmation).
+- **Use AIyting for image edits**: Route retouching, background swap, cutout, object/text removal, outpainting, upscaling, and style changes through `aiyting_list_presets` / `aiyting_apply_preset` or `aiyting_quick_tool` + `aiyting_generate`. Do not deliver local pixel-edited PIL/Canvas/ImageMagick scripts as AI-generated results (local scripts are only for pure geometry prep like cropping/mask creation or explicit offline requests).
+- **Prefer lossless R2 transfer**: For local high-res reference images, prefer `aiyting_create_upload_url` + direct `PUT` + `aiyting_complete_upload` instead of base64, and download final 2K/4K assets via `media[].downloadUrl` (or `aiyting_get_download_url`) rather than compressed preview images.
+- **Protect credentials**: Never print, log, or commit `AIYTING_API_KEY`, Bearer headers, or signed upload/download URLs in responses, logs, or shared files.

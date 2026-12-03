@@ -1,0 +1,18 @@
+{
+  "name": "aiyting",
+  "displayName": "AIyting 生图/生视频",
+  "version": "1.3.0",
+  "description": "AIyting multi-model AI image & video generation, e-commerce retouching presets, live zero-charge cost quotes, and lossless R2 media workflows.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "AIyting",
+    "url": "https://aiyting.com"
+  },
+  "homepage": "https://aiyting.com",
+  "repository": "https://github.com/liangyu112212/aiyting-mcp",
+  "suggestedPrompts": [
+    "查看 AIyting 当前可用的生图和生视频模型与起价",
+    "把本地产品图做成电商纯白底主图，先报价再生成",
+    "用 Seedance 或 Kling 把这张图转成 5 秒带货短视频，先算点数"
+  ]
+}

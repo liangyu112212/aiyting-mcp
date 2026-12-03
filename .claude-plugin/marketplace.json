@@ -1,0 +1,23 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "aiyting",
+  "owner": {
+    "name": "AIyting",
+    "url": "https://aiyting.com"
+  },
+  "metadata": {
+    "description": "Official AIyting MCP & creative workflow plugin for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "aiyting",
+      "description": "Multi-model AI image & video generation (GPT Image, Gemini, Seedream, Kling, Seedance, Veo, MiniMax) with live quotes, e-commerce presets, and R2 lossless media helpers.",
+      "version": "1.3.0",
+      "author": {
+        "name": "AIyting",
+        "url": "https://aiyting.com"
+      },
+      "source": "./"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# AIyting MCP Usage Rules
+
+- **Quote before spending**: Always call `aiyting_estimate_cost` first and show the exact credit quote to the user before calling `aiyting_generate`, unless the user explicitly tells you to generate immediately without confirmation.
+- **Use AIyting for image edits**: For retouching, white-background product shots, object/watermark removal, cutout, outpainting, upscaling, background swaps, or translation, use `aiyting_list_presets` / `aiyting_apply_preset` or `aiyting_quick_tool` + `aiyting_generate`. Do not substitute local pixel-manipulation scripts (PIL, OpenCV, Canvas, ImageMagick) as generated output; local scripts are only for geometric preparation (e.g., drawing a black-and-white mask or canvas padding for outpainting) or when the user explicitly requests free offline file operations.
+- **Prefer lossless R2 transfer**: Upload local high-res reference images via `aiyting_create_upload_url` -> direct `PUT` -> `aiyting_complete_upload`, and save final 2K/4K results via `media[].downloadUrl` (or `aiyting_get_download_url`) instead of compressed inline previews.
+- **Protect credentials**: Never expose `AIYTING_API_KEY`, `Authorization` headers, or presigned URLs in chat output, logs, or committed files.
